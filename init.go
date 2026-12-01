@@ -102,6 +102,9 @@ import (
 )
 
 func init() {
+	if C.OpenSSL_version_num() < 0x30000000 {
+		panic(fmt.Errorf("github.com/mr-torgue/go-openssl requires OpenSSL 3.x or newer, but the linked library reports %s; install/link OpenSSL 3.x (e.g. libssl3 with libssl-dev >= 3.0)", C.GoString(C.OpenSSL_version(C.OPENSSL_VERSION))))
+	}
 	if rc := C.X_shim_init(); rc != 0 {
 		panic(fmt.Errorf("x_shim_init failed with %d", rc))
 	}
