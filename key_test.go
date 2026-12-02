@@ -512,6 +512,54 @@ func TestSignED25519(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// we cannot use a hash function for ED25519, but it should be ignored
+	sig, err = key.Sign(nil, data, crypto.Hash(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSignMLDSA44(t *testing.T) {
+	t.Parallel()
+
+	key, err := GenerateKey("mldsa44")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("the quick brown fox jumps over the lazy dog")
+
+	sig, err := key.SignWithDigest(nil, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.VerifyWithDigest(nil, data, sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// test what happens if we send it to the Sign function that assumes pre-hashed
+	sig, err = key.Sign(nil, data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.Verify(data, sig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// crypto.Hash(0) should give the same outcome as nil
+	sig, err = key.Sign(nil, data, crypto.Hash(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.Verify(data, sig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestMarshalEC(t *testing.T) {
