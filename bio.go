@@ -297,24 +297,38 @@ func (b *anyBio) Write(buf []byte) (written int, err error) {
 
 type Bio struct {
 	ptr *C.BIO
+	buf unsafe.Pointer // C copy of the data backing a read-only memory BIO
 }
 
 func newBio(data []byte) (*Bio, error) {
 	var osslBio *C.BIO
+	var buf unsafe.Pointer
 	if data == nil {
 		osslBio = C.BIO_new(C.BIO_s_mem())
 	} else {
-		osslBio = C.BIO_new_mem_buf(unsafe.Pointer(&data[0]), C.int(len(data)))
+		// BIO_new_mem_buf does not copy the data, so it must stay valid for
+		// as long as the BIO is used. Copy it into C memory owned by the Bio
+		// instead of pointing OpenSSL at the caller's Go slice, which the GC
+		// may free as soon as the caller stops using it.
+		buf = C.CBytes(data)
+		osslBio = C.BIO_new_mem_buf(buf, C.int(len(data)))
 	}
 
 	if osslBio == nil {
+		if buf != nil {
+			C.free(buf)
+		}
 		return nil, ErrCreateBio
 	}
-	bio := &Bio{ptr: osslBio}
+	bio := &Bio{ptr: osslBio, buf: buf}
 	runtime.SetFinalizer(bio, func(b *Bio) {
 		if b.ptr != nil {
 			C.BIO_free(b.ptr)
 			b.ptr = nil
+		}
+		if b.buf != nil {
+			C.free(b.buf)
+			b.buf = nil
 		}
 	})
 	return bio, nil

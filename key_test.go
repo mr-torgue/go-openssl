@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//go:build cgo
+
 package openssl
 
 import (
@@ -343,6 +345,7 @@ func TestCrossVerifyOpenSSLSigns(t *testing.T) {
 
 	t.Run("MLDSA44", func(t *testing.T) {
 		t.Parallel()
+		requireAlgorithm(t, "mldsa44")
 		key, err := GenerateKey("mldsa44")
 		if err != nil {
 			t.Fatal(err)
@@ -433,6 +436,7 @@ func TestCrossVerifyGoCryptoSigns(t *testing.T) {
 
 	t.Run("MLDSA44", func(t *testing.T) {
 		t.Parallel()
+		requireAlgorithm(t, "mldsa44")
 		stdPriv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 		if err != nil {
 			t.Fatal(err)
@@ -504,6 +508,54 @@ func TestSignED25519(t *testing.T) {
 	}
 
 	sig, err = key.Sign(nil, data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.Verify(data, sig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// we cannot use a hash function for ED25519, but it should be ignored
+	sig, err = key.Sign(nil, data, crypto.Hash(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSignMLDSA44(t *testing.T) {
+	t.Parallel()
+
+	key, err := GenerateKey("mldsa44")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("the quick brown fox jumps over the lazy dog")
+
+	sig, err := key.SignWithDigest(nil, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.VerifyWithDigest(nil, data, sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// test what happens if we send it to the Sign function that assumes pre-hashed
+	sig, err = key.Sign(nil, data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = key.Verify(data, sig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// crypto.Hash(0) should give the same outcome as nil
+	sig, err = key.Sign(nil, data, crypto.Hash(0))
 	if err != nil {
 		t.Fatal(err)
 	}
