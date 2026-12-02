@@ -23,6 +23,8 @@ import (
 // TODO (mr-torgue): add support for exponent1, exponent2, and coefficient
 // TODO (mr-torgue): might be nicer to use a struct to reduce the number of return values
 func GetParamsRSAPrivate(key PrivateKey) (*big.Int, *big.Int, *big.Int, *big.Int, *big.Int, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	E, N, err := GetParamsRSA(key)
 	if err != nil {
 		return nil, nil, nil, nil, nil, fmt.Errorf("could not get the RSA public key parameters: %w", err)
@@ -79,6 +81,8 @@ func GetParamsRSAPrivate(key PrivateKey) (*big.Int, *big.Int, *big.Int, *big.Int
 // Based on: https://github.com/mr-torgue/OQS-bind/blob/main/lib/dns/opensslrsa_link.c#L52.
 // Note: only works on OpenSSL version 3.x.
 func GetParamsRSA(key PublicKey) (*big.Int, *big.Int, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if key == nil {
 		return nil, nil, errors.New("key should not be nil")
 	}
@@ -228,6 +232,8 @@ func buildRSAKey(private bool, E *big.Int, N *big.Int, D *big.Int, P *big.Int, Q
 // GetECDSAPrivateKey returns the private key of an ECDSA cipher in big int format.
 // Based on: https://github.com/mr-torgue/OQS-bind/blob/b9bb22a50dd905c47301c633c61234c4db9c36b7/lib/dns/opensslecdsa_link.c#L484
 func GetECDSAPrivateKey(key PrivateKey) (*big.Int, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if key == nil {
 		return nil, errors.New("key should not be nil")
 	}
@@ -254,6 +260,8 @@ func GetECDSAPrivateKey(key PrivateKey) (*big.Int, error) {
 // GetECDSAPublicKey returns the X and Y params of ECDSA.
 // Based on: https://github.com/mr-torgue/OQS-bind/blob/main/lib/dns/opensslecdsa_link.c#L255
 func GetECDSAPublicKey(key PublicKey) (*big.Int, *big.Int, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if key == nil {
 		return nil, nil, errors.New("key should not be nil")
 	}
@@ -437,6 +445,8 @@ func buildECDSAKey(private bool, key []byte, groupname string) (PrivateKey, erro
 // Based on https://github.com/mr-torgue/OQS-bind/blob/b9bb22a50dd905c47301c633c61234c4db9c36b7/lib/dns/openssleddsa_link.c#L89.
 // Note that this only works for certain ciphers: https://docs.openssl.org/3.6/man3/EVP_PKEY_new/#description
 func GetRawPrivateKey(key PrivateKey) ([]byte, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if key == nil {
 		return nil, errors.New("key should not be nil")
 	}
@@ -469,6 +479,8 @@ func GetRawPrivateKey(key PrivateKey) ([]byte, error) {
 // Based on https://github.com/mr-torgue/OQS-bind/blob/b9bb22a50dd905c47301c633c61234c4db9c36b7/lib/dns/openssleddsa_link.c#L89.
 // Note that this only works for certain ciphers: https://docs.openssl.org/3.6/man3/EVP_PKEY_new/#description
 func GetRawPublicKey(key PublicKey) ([]byte, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if key == nil {
 		return nil, errors.New("key should not be nil")
 	}
