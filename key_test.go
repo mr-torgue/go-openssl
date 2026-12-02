@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//go:build cgo
+
 package openssl
 
 import (
@@ -343,6 +345,7 @@ func TestCrossVerifyOpenSSLSigns(t *testing.T) {
 
 	t.Run("MLDSA44", func(t *testing.T) {
 		t.Parallel()
+		requireAlgorithm(t, "mldsa44")
 		key, err := GenerateKey("mldsa44")
 		if err != nil {
 			t.Fatal(err)
@@ -433,6 +436,7 @@ func TestCrossVerifyGoCryptoSigns(t *testing.T) {
 
 	t.Run("MLDSA44", func(t *testing.T) {
 		t.Parallel()
+		requireAlgorithm(t, "mldsa44")
 		stdPriv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 		if err != nil {
 			t.Fatal(err)

@@ -12,6 +12,25 @@ Please see http://godoc.org/github.com/mr-torgue/go-openssl for more info
 > This version introduces functionality for generating signatures in a more flexible manner.
 > Look at openssl-patch.go for the main changes. Other than that, just some slight tweaks compared to the original.
 
+### Requirements
+
+- **CGO**: this package requires cgo and a C compiler. Build with `CGO_ENABLED=1`.
+  If CGO is disabled, importing the package fails at startup with a clear error
+  (`... requires CGO (CGO_ENABLED=1) ...`) instead of a list of `undefined:` symbols.
+- **OpenSSL 3.x**: requires OpenSSL >= 3.0 development files, located via `pkg-config`
+  (`libssl`, `libcrypto`).
+  - Debian/Ubuntu: `apt install pkg-config libssl-dev`
+  - Fedora/RHEL: `dnf install pkg-config openssl-devel`
+  - If the OpenSSL headers are older than 3.0, compilation fails with a clear `#error`;
+    if the linked library is older than 3.x, the package panics at startup with a clear
+    error naming the detected version.
+- **oqs-provider (optional, PQC tests only)**: some tests use post-quantum algorithms
+  (e.g. FALCON, SPHINCS+) that are provided by the
+  [oqs-provider](https://github.com/open-quantum-safe/oqs-provider). If oqs-provider is
+  not installed or not enabled in the OpenSSL config, `go test` prints a warning and skips
+  the PQC tests that require it. PQC algorithms natively supported by OpenSSL itself
+  (e.g. ML-DSA/ML-KEM on OpenSSL 3.5+) still run.
+
 ### License
 
 Copyright (C) 2017. See AUTHORS.

@@ -19,6 +19,11 @@
 #include <string.h>
 #include <inttypes.h>
 
+#include <openssl/opensslv.h>
+#if !defined(OPENSSL_VERSION_NUMBER) || OPENSSL_VERSION_NUMBER < 0x30000000L
+#error "github.com/mr-torgue/go-openssl requires OpenSSL 3.x (>= 3.0.0) development headers; install OpenSSL 3.x dev files (e.g. libssl-dev / openssl-devel >= 3.0) and make sure pkg-config finds libssl and libcrypto"
+#endif
+
 #include <openssl/core_names.h>
 #include <openssl/bio.h>
 #include <openssl/crypto.h>
