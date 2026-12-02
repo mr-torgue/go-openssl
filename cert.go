@@ -269,6 +269,8 @@ func (c *Certificate) SetExpireDate(when time.Duration) error {
 
 // SetPubKey assigns a new public key to a certificate.
 func (c *Certificate) SetPubKey(pubKey PublicKey) error {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(pubKey)
 	if err := ensureErrorQueueIsClear(); err != nil {
 		return fmt.Errorf("failed to set public key: %w", err)
 	}
@@ -300,6 +302,8 @@ func (c *Certificate) Sign(privKey PrivateKey, digest EVP_MD) error {
 }
 
 func (c *Certificate) insecureSign(privKey PrivateKey, digest EVP_MD) error {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(privKey)
 	var md *C.EVP_MD = getDigestFunction(digest)
 	if err := ensureErrorQueueIsClear(); err != nil {
 		return fmt.Errorf("failed to set public key: %w", err)

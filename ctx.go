@@ -189,6 +189,8 @@ func (c *Ctx) AddChainCertificate(cert *Certificate) error {
 // UsePrivateKey configures the context to use the given private key for SSL
 // handshakes.
 func (c *Ctx) UsePrivateKey(key PrivateKey) error {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	c.key = key

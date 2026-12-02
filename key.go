@@ -124,6 +124,11 @@ type pKey struct {
 	key *C.EVP_PKEY
 }
 
+// pKeyFromKey wraps an EVP_PKEY and frees it in a finalizer once the *pKey is
+// unreachable. Go considers a variable dead after its last use, so once key.key
+// has been passed to C the *pKey may be collected while that C call is still
+// running. Every method that hands key.key to C therefore starts with
+// `defer runtime.KeepAlive(key)`, which keeps the key alive until it returns.
 func pKeyFromKey(key *C.EVP_PKEY) *pKey {
 	pkey := &pKey{key: key}
 	runtime.SetFinalizer(pkey, func(p *pKey) {
@@ -137,6 +142,7 @@ func pKeyFromKey(key *C.EVP_PKEY) *pKey {
 // Public returns the public key corresponding to the private key.
 // TODO: add testcases
 func (key *pKey) Public() crypto.PublicKey {
+	defer runtime.KeepAlive(key)
 	der, err := key.MarshalPKIXPublicKeyDER()
 	if err != nil {
 		return nil
@@ -151,26 +157,32 @@ func (key *pKey) Public() crypto.PublicKey {
 func (key *pKey) evpPKey() *C.EVP_PKEY { return key.key }
 
 func (key *pKey) Equal(other PublicKey) bool {
+	defer runtime.KeepAlive(key)
 	return C.EVP_PKEY_eq(key.key, other.evpPKey()) == 1
 }
 
 func (key *pKey) KeyType() KeyType {
+	defer runtime.KeepAlive(key)
 	return KeyType(C.EVP_PKEY_get_id(key.key))
 }
 
 func (key *pKey) Size() int {
+	defer runtime.KeepAlive(key)
 	return int(C.EVP_PKEY_get_size(key.key))
 }
 
 func (key *pKey) Bits() int {
+	defer runtime.KeepAlive(key)
 	return int(C.EVP_PKEY_get_bits(key.key))
 }
 
 func (key *pKey) SecurityBits() int {
+	defer runtime.KeepAlive(key)
 	return int(C.EVP_PKEY_get_security_bits(key.key))
 }
 
 func (key *pKey) BaseType() NID {
+	defer runtime.KeepAlive(key)
 	return NID(C.EVP_PKEY_get_base_id(key.key))
 }
 
@@ -184,6 +196,7 @@ func (key *pKey) BaseType() NID {
 // ignored; opts is only used to select the digest function.
 // Currently only support for PKCS V1.5.
 func (key *pKey) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	return key.signPKCS1v15(rand, digest, opts)
 }
 
@@ -193,6 +206,7 @@ func (key *pKey) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]
 // otherwise the digest is treated as the raw message, which is used by
 // signature schemes without an intermediate digest (e.g. ED25519).
 func (key *pKey) signPKCS1v15(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	if len(digest) == 0 {
 		return nil, errors.New("signPKCS1v15: 0-length digest")
 	}
@@ -212,6 +226,7 @@ func (key *pKey) signPKCS1v15(rand io.Reader, digest []byte, opts crypto.SignerO
 // signsPrehashedInput reports whether the key's signature scheme signs an
 // already-computed digest.
 func (key *pKey) signsPrehashedInput() bool {
+	defer runtime.KeepAlive(key)
 	switch key.KeyType() {
 	case KeyTypeRSA, KeyTypeRSA2, KeyTypeRSAPSS,
 		KeyTypeDSA, KeyTypeDSA1, KeyTypeDSA2, KeyTypeDSA3, KeyTypeDSA4,
@@ -225,6 +240,7 @@ func (key *pKey) signsPrehashedInput() bool {
 // only sign operation supported by message-based schemes such as ED25519
 // and FALCON.
 func (key *pKey) signMessage(digest []byte) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	ctx := C.EVP_MD_CTX_new()
 	defer C.EVP_MD_CTX_free(ctx)
 
@@ -249,6 +265,7 @@ func (key *pKey) signMessage(digest []byte) ([]byte, error) {
 // identifying the digest method so the scheme can wrap it appropriately
 // (e.g. a DigestInfo for RSA, DER-serialisation for ECDSA).
 func (key *pKey) signPrehashed(digest []byte, md *C.EVP_MD) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	ctx := C.EVP_PKEY_CTX_new(key.key, nil)
 	defer C.EVP_PKEY_CTX_free(ctx)
 	if ctx == nil {
@@ -279,12 +296,14 @@ func (key *pKey) signPrehashed(digest []byte, md *C.EVP_MD) ([]byte, error) {
 // SignWithDigest signs the data using PKCS1.15, hashing the data with the
 // provided digest.
 func (key *pKey) SignWithDigest(digest *Digest, data []byte) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	return key.signPKCS1v15WithDigest(digest, data)
 }
 
 // signPKCS1v15WithDigest signs the data using PKCS1.15, hashing the data
 // with the provided digest.
 func (key *pKey) signPKCS1v15WithDigest(digest *Digest, data []byte) ([]byte, error) {
+	defer runtime.KeepAlive(key)
 	if digest == nil {
 		return key.signPKCS1v15(nil, data, nil)
 	}
@@ -300,12 +319,14 @@ func (key *pKey) signPKCS1v15WithDigest(digest *Digest, data []byte) ([]byte, er
 }
 
 func (key *pKey) Verify(digest, sig []byte, opts crypto.SignerOpts) error {
+	defer runtime.KeepAlive(key)
 	return key.verifyPKCS1v15(digest, sig, opts)
 }
 
 // verifyPKCS1v15 verifies the signature using PKCS1.5. The verification
 // assumes that data is pre-hashed
 func (key *pKey) verifyPKCS1v15(digest, sig []byte, opts crypto.SignerOpts) error {
+	defer runtime.KeepAlive(key)
 	if len(sig) == 0 {
 		return errors.New("verifyPKCS1v15: 0-length sig")
 	}
@@ -332,6 +353,7 @@ func (key *pKey) verifyPKCS1v15(digest, sig []byte, opts crypto.SignerOpts) erro
 // EVP_DigestVerify, the only verify operation supported by message-based
 // schemes such as ED25519 and FALCON.
 func (key *pKey) verifyMessage(digest, sig []byte) error {
+	defer runtime.KeepAlive(key)
 	ctx := C.EVP_MD_CTX_new()
 	defer C.EVP_MD_CTX_free(ctx)
 
@@ -355,6 +377,7 @@ func (key *pKey) verifyMessage(digest, sig []byte) error {
 // check the appropriate wrapping (e.g. a DigestInfo for RSA,
 // DER-serialisation for ECDSA).
 func (key *pKey) verifyPrehashed(data, sig []byte, md *C.EVP_MD) error {
+	defer runtime.KeepAlive(key)
 	ctx := C.EVP_PKEY_CTX_new(key.key, nil)
 	defer C.EVP_PKEY_CTX_free(ctx)
 	if ctx == nil {
@@ -381,10 +404,12 @@ func (key *pKey) verifyPrehashed(data, sig []byte, md *C.EVP_MD) error {
 }
 
 func (key *pKey) VerifyWithDigest(digest *Digest, data, sig []byte) error {
+	defer runtime.KeepAlive(key)
 	return key.verifyPKCS1v15WithDigest(digest, data, sig)
 }
 
 func (key *pKey) verifyPKCS1v15WithDigest(digest *Digest, data, sig []byte) error {
+	defer runtime.KeepAlive(key)
 
 	if digest == nil {
 		return key.Verify(data, sig, nil)
@@ -402,6 +427,7 @@ func (key *pKey) verifyPKCS1v15WithDigest(digest *Digest, data, sig []byte) erro
 }
 
 func (key *pKey) MarshalPKCS1PrivateKeyPEM() (pemBlock []byte, err error) {
+	defer runtime.KeepAlive(key)
 	bio, err := newBio(nil)
 	if err != nil {
 		return nil, err
@@ -422,6 +448,7 @@ func (key *pKey) MarshalPKCS1PrivateKeyPEM() (pemBlock []byte, err error) {
 }
 
 func (key *pKey) MarshalPKCS1PrivateKeyDER() (derBlock []byte, err error) {
+	defer runtime.KeepAlive(key)
 	bio, err := newBio(nil)
 	if err != nil {
 		return nil, err
@@ -437,6 +464,7 @@ func (key *pKey) MarshalPKCS1PrivateKeyDER() (derBlock []byte, err error) {
 }
 
 func (key *pKey) MarshalPKIXPublicKeyPEM() (pemBlock []byte, err error) {
+	defer runtime.KeepAlive(key)
 	bio, err := newBio(nil)
 	if err != nil {
 		return nil, err
@@ -452,6 +480,7 @@ func (key *pKey) MarshalPKIXPublicKeyPEM() (pemBlock []byte, err error) {
 }
 
 func (key *pKey) MarshalPKIXPublicKeyDER() (derBlock []byte, err error) {
+	defer runtime.KeepAlive(key)
 	bio, err := newBio(nil)
 	if err != nil {
 		return nil, err
@@ -653,6 +682,8 @@ func (p *pkeyGenCtx) Generate() (PrivateKey, error) {
 }
 
 func (p *pkeyDeriveCtx) SetPeer(peer PublicKey) error {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(peer)
 	if err := ensureErrorQueueIsClear(); err != nil {
 		return fmt.Errorf("failed setting derive peer: %w", err)
 	}
@@ -679,6 +710,8 @@ func (p *pkeyDeriveCtx) Derive() ([]byte, error) {
 }
 
 func newPKeyContextFromKey(key PrivateKey) (*pkeyCtx, error) {
+	// keep the key (and its EVP_PKEY) alive until the C calls below are done
+	defer runtime.KeepAlive(key)
 	if err := ensureErrorQueueIsClear(); err != nil {
 		return nil, fmt.Errorf("failed creating new pKeyContext from key: %w", err)
 	}
