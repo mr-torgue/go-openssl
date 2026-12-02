@@ -129,6 +129,7 @@ func pKeyFromKey(key *C.EVP_PKEY) *pKey {
 	runtime.SetFinalizer(pkey, func(p *pKey) {
 		pkeySerialize.Lock()
 		C.EVP_PKEY_free(p.key)
+		p.key = nil
 		pkeySerialize.Unlock()
 	})
 	return pkey
@@ -410,9 +411,12 @@ func (key *pKey) MarshalPKCS1PrivateKeyPEM() (pemBlock []byte, err error) {
 	// PEM_write_bio_PrivateKey_traditional will use the key-specific PKCS1
 	// format if one is available for that key type, otherwise it will encode
 	// to a PKCS8 key.
-	if int(C.PEM_write_bio_PrivateKey_traditional(
+	pkeySerialize.Lock()
+	written := int(C.PEM_write_bio_PrivateKey_traditional(
 		bio.ptr, key.key, nil, nil, C.int(0), nil, nil,
-	)) != 1 {
+	))
+	pkeySerialize.Unlock()
+	if written != 1 {
 		return nil, errors.New("failed dumping private key")
 	}
 
@@ -427,7 +431,10 @@ func (key *pKey) MarshalPKCS1PrivateKeyDER() (derBlock []byte, err error) {
 		return nil, err
 	}
 
-	if int(C.i2d_PrivateKey_bio(bio.ptr, key.key)) != 1 {
+	pkeySerialize.Lock()
+	written := int(C.i2d_PrivateKey_bio(bio.ptr, key.key))
+	pkeySerialize.Unlock()
+	if written != 1 {
 		return nil, errors.New("failed dumping private key der")
 	}
 
@@ -442,7 +449,10 @@ func (key *pKey) MarshalPKIXPublicKeyPEM() (pemBlock []byte, err error) {
 		return nil, err
 	}
 
-	if int(C.PEM_write_bio_PUBKEY(bio.ptr, key.key)) != 1 {
+	pkeySerialize.Lock()
+	written := int(C.PEM_write_bio_PUBKEY(bio.ptr, key.key))
+	pkeySerialize.Unlock()
+	if written != 1 {
 		return nil, errors.New("failed dumping public key pem")
 	}
 
@@ -457,7 +467,10 @@ func (key *pKey) MarshalPKIXPublicKeyDER() (derBlock []byte, err error) {
 		return nil, err
 	}
 
-	if int(C.i2d_PUBKEY_bio(bio.ptr, key.key)) != 1 {
+	pkeySerialize.Lock()
+	written := int(C.i2d_PUBKEY_bio(bio.ptr, key.key))
+	pkeySerialize.Unlock()
+	if written != 1 {
 		return nil, errors.New("failed dumping public key der")
 	}
 
