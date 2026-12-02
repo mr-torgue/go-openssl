@@ -85,8 +85,10 @@ func TestCtxSetGroupsList(t *testing.T) {
 			return
 		}
 
-		if !strings.Contains(err.Error(), "ssl error") {
-			t.Error("SetGroupsList() did not return expected error")
+		// The message depends on whether OpenSSL queued an error
+		// ("SSL error: ... cannot be set") or not ("ssl error").
+		if !strings.Contains(strings.ToLower(err.Error()), "ssl error") {
+			t.Errorf("SetGroupsList() returned unexpected error: %v", err)
 			return
 		}
 	})

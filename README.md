@@ -10,7 +10,7 @@ Please see http://godoc.org/github.com/mr-torgue/go-openssl for more info
 
 > [!NOTE]
 > This version introduces functionality for generating signatures in a more flexible manner.
-> Look at openssl-patch.go for the main changes. Other than that, just some slight tweaks compared to the original.
+> Look at key_params.go for the main changes. Other than that, just some slight tweaks compared to the original.
 
 ### Requirements
 
