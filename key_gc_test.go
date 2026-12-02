@@ -16,7 +16,6 @@ import (
 // The bug is timing dependent, so each test hammers the GC from a background
 // goroutine while repeating the operation many times. A failure usually shows
 // up as a SIGSEGV that aborts the whole test binary, or as a spurious error.
-// Both tests are skipped with -short.
 
 const gcLifetimeIterations = 20000
 
@@ -24,9 +23,6 @@ const gcLifetimeIterations = 20000
 // function is called.
 func hammerGC(t *testing.T) (stop func()) {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("skipping GC stress test in short mode")
-	}
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -57,10 +53,8 @@ func TestPKeyKeptAliveDuringCCall(t *testing.T) {
 	// several workers so more C calls overlap with a GC cycle
 	workers := runtime.GOMAXPROCS(0)
 	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			for i := 0; i < gcLifetimeIterations/workers; i++ {
 				key, err := GenerateED25519Key()
 				if err != nil {
@@ -73,7 +67,7 @@ func TestPKeyKeptAliveDuringCCall(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -94,7 +88,7 @@ func TestBioInputKeptAliveDuringCCall(t *testing.T) {
 	stop := hammerGC(t)
 	defer stop()
 
-	for i := 0; i < gcLifetimeIterations; i++ {
+	for i := range gcLifetimeIterations {
 		// fresh heap copy each iteration, dead once handed to the loader
 		buf := append([]byte(nil), pemBlock...)
 		if _, err := LoadPublicKeyFromPEM(buf); err != nil {

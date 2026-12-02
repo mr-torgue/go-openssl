@@ -31,7 +31,7 @@ var oqsProviderAvailable bool
 // Tests that require PQC algorithms from oqs-provider skip themselves when
 // the provider is unavailable; see requireOQS and requireAlgorithm.
 func TestMain(m *testing.M) {
-	oqsProviderAvailable = providerAvailable("oqs")
+	oqsProviderAvailable = providerAvailable("oqsprovider")
 	if !oqsProviderAvailable {
 		fmt.Fprintln(os.Stderr, "WARNING: oqs-provider is not installed or not enabled; PQC tests that require it will be skipped")
 	}
